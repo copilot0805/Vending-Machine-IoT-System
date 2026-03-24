@@ -1,0 +1,3 @@
+../Core/Src/modbus_shtc3.c:64:6:RS485_TX_Enable	8	static
+../Core/Src/modbus_shtc3.c:67:6:RS485_RX_Enable	8	static
+../Core/Src/modbus_shtc3.c:71:19:SHTC3_ReadData	56	static

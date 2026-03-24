@@ -1,0 +1,2 @@
+../Core/Src/modbus_crc.c:23:10:Modbus_CRC16	24	static
+../Core/Src/modbus_crc.c:41:9:Modbus_Validate_CRC	24	static

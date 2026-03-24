@@ -1,0 +1,2 @@
+../Core/Src/modbus_crc.c:23:10:Modbus_CRC16	4
+../Core/Src/modbus_crc.c:41:9:Modbus_Validate_CRC	2

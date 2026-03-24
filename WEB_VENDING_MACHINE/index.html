@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Giám Sát IoT - Máy Bán Hàng</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body { 
+            background-color: #f4f6f9; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding-bottom: 50px;
+        }
+        
+        /* Header */
+        .main-header {
+            background: linear-gradient(135deg, #0d6efd, #0dcaf0);
+            color: white;
+            padding: 20px;
+            border-radius: 0 0 20px 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        /* Card chung */
+        .card { 
+            border: none; 
+            border-radius: 15px; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05); 
+            transition: transform 0.3s ease;
+            overflow: hidden;
+        }
+        .card:hover { transform: translateY(-5px); }
+
+        /* Card Cảm biến */
+        .sensor-box {
+            padding: 20px;
+            border-radius: 15px;
+            color: white;
+            text-align: center;
+            position: relative;
+        }
+        .temp-bg { background: linear-gradient(45deg, #ff6b6b, #ee5253); } /* Đỏ cam */
+        .humi-bg { background: linear-gradient(45deg, #48dbfb, #0abde3); } /* Xanh biển */
+        .sensor-val { font-size: 2.5rem; font-weight: 700; margin-top: 10px; }
+
+        /* Card Sản phẩm */
+        .qty-display { font-size: 3rem; font-weight: bold; margin: 10px 0; }
+        .product-name { font-size: 1.2rem; font-weight: 600; color: #2c3e50; }
+        
+        /* Trạng thái màu sắc */
+        .status-ok { color: #198754; }      /* Xanh lá */
+        .status-warn { color: #fd7e14; }    /* Cam */
+        .status-err { color: #dc3545; }     /* Đỏ */
+
+        /* Hiệu ứng HẾT HÀNG (Nhấp nháy + Rung) */
+        .card-empty {
+            border: 2px solid #dc3545;
+            background-color: #fff5f5;
+            animation: shake 0.5s; 
+            animation-iteration-count: infinite; 
+        }
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-header text-center">
+        <h1><i class="fas fa-server"></i> TRUNG TÂM GIÁM SÁT MÁY BÁN HÀNG</h1>
+        <p class="mb-0">Kết nối thời gian thực qua Firebase</p>
+    </div>
+
+    <div class="container">
+        
+        <div id="alert-area"></div>
+
+        <div class="row mb-5">
+            <h4 class="text-secondary mb-3"><i class="fas fa-microchip"></i> Thông Số Môi Trường (SHTC3)</h4>
+            
+            <div class="col-md-6 mb-3">
+                <div class="card sensor-box temp-bg">
+                    <h4><i class="fas fa-temperature-high"></i> Nhiệt Độ</h4>
+                    <div id="temp-display" class="sensor-val">-- °C</div>
+                    <small>Cập nhật mỗi 5 giây</small>
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <div class="card sensor-box humi-bg">
+                    <h4><i class="fas fa-tint"></i> Độ Ẩm</h4>
+                    <div id="humi-display" class="sensor-val">-- %</div>
+                    <small>Độ ẩm tương đối</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <h4 class="text-secondary mb-3"><i class="fas fa-boxes"></i> Tình Trạng Kho Hàng</h4>
+            <div id="inventory-container" class="row g-4">
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p>Đang tải dữ liệu từ Cloud...</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // Import thư viện Firebase từ CDN 
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDBLIi0k-R7-zg3TTSl93cY3B1qbP2V7lQ",
+            databaseURL: "https://vending-7b5e5-default-rtdb.asia-southeast1.firebasedatabase.app"
+        };
+
+        // Khởi tạo
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // Danh sách tên sản phẩm (Ánh xạ theo ID)
+        const productNames = {
+            0: "Nước Ngọt",
+            1: "Bánh Mỳ",
+            2: "Sữa Tươi",
+            3: "Khăn Giấy"
+        };
+
+        // --- 1. LẮNG NGHE CẢM BIẾN (/sensor) ---
+        const sensorRef = ref(db, 'sensor');
+        onValue(sensorRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                document.getElementById('temp-display').innerText = (data.temp !== undefined ? data.temp : "--") + " °C";
+                document.getElementById('humi-display').innerText = (data.humi !== undefined ? data.humi : "--") + " %";
+            }
+        });
+
+        // --- 2. LẮNG NGHE KHO HÀNG (/vending_machine) ---
+        const inventoryRef = ref(db, 'vending_machine');
+        onValue(inventoryRef, (snapshot) => {
+            const data = snapshot.val();
+            const container = document.getElementById('inventory-container');
+            const alertArea = document.getElementById('alert-area');
+            
+            container.innerHTML = ""; // Xóa dữ liệu cũ
+            alertArea.innerHTML = ""; // Xóa cảnh báo cũ
+
+            if (data) {
+                // Sắp xếp theo ID tăng dần
+                const sortedKeys = Object.keys(data).sort();
+
+                sortedKeys.forEach(key => {
+                    const id = key.split('_')[1]; // Lấy số ID từ "item_0"
+                    const qty = data[key];
+                    const name = productNames[id] || `Sản phẩm ${id}`;
+
+                    // Xác định trạng thái hiển thị
+                    let statusClass = "status-ok";
+                    let cardClass = "";
+                    let statusText = "Còn hàng";
+                    let iconHTML = '<i class="fas fa-check-circle"></i>';
+
+                    // Logic cảnh báo
+                    if (qty == 0) {
+                        statusClass = "status-err";
+                        cardClass = "card-empty"; // Kích hoạt rung lắc
+                        statusText = "HẾT HÀNG!";
+                        iconHTML = '<i class="fas fa-times-circle"></i>';
+
+                        // Thêm thông báo lên đầu trang
+                        alertArea.innerHTML += `
+                            <div class="alert alert-danger d-flex align-items-center shadow-sm" role="alert">
+                                <i class="fas fa-exclamation-triangle fa-2x me-3"></i>
+                                <div>
+                                    <strong>CẢNH BÁO KHẨN CẤP:</strong> Món hàng 
+                                    <span class="text-uppercase fw-bold">${name}</span> (ID: ${id}) đã hết hàng!
+                                </div>
+                            </div>
+                        `;
+                    } else if (qty <= 5) {
+                        statusClass = "status-warn";
+                        statusText = "Sắp hết";
+                        iconHTML = '<i class="fas fa-exclamation-circle"></i>';
+                    }
+
+                    // Tạo thẻ HTML
+                    const html = `
+                        <div class="col-xl-3 col-lg-4 col-md-6">
+                            <div class="card h-100 ${cardClass}">
+                                <div class="card-body text-center d-flex flex-column justify-content-center">
+                                    <div class="text-muted small mb-2">ID: ${id}</div>
+                                    <div class="product-name mb-2">${name}</div>
+                                    <div class="qty-display ${statusClass}">${qty}</div>
+                                    <div class="mt-3 ${statusClass} fw-bold">
+                                        ${iconHTML} ${statusText}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML += html;
+                });
+            } else {
+                container.innerHTML = "<p class='text-center text-muted'>Chưa có dữ liệu. Vui lòng kiểm tra kết nối ESP8266.</p>";
+            }
+        });
+    </script>
+</body>
+</html>

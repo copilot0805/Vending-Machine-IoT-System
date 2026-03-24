@@ -1,0 +1,2 @@
+../Core/Src/app_sensor.c:26:6:Sensor_Init	1
+../Core/Src/app_sensor.c:32:6:Sensor_Process_Task	4

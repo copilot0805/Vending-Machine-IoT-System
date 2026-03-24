@@ -1,0 +1,6 @@
+../Core/Src/app_vending.c:63:6:Send_To_ESP	48	static
+../Core/Src/app_vending.c:76:6:Show_Idle_Menu	72	static
+../Core/Src/app_vending.c:90:6:UI_Update_Money	56	static
+../Core/Src/app_vending.c:106:6:UI_Show_Invalid_Money	24	static
+../Core/Src/app_vending.c:114:6:Vending_Init	32	static
+../Core/Src/app_vending.c:131:6:Vending_Loop	152	static
